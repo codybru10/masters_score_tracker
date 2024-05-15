@@ -123,10 +123,14 @@ class admin {
 			$data = json_decode($response, true);
 			$competitors = $data['events'][0]['competitions'][0]['competitors'];
 
-			$golfers_html = "<select name='golfer-name' id='golfer-name'>";
+			$ordered_golfers = array();
 			for ($i=0; $i < count($competitors); $i++) {
-				// code...
-				$name = $competitors[$i]['athlete']['displayName'];
+				$ordered_golfers[] = $competitors[$i]['athlete']['displayName'];
+			}
+			asort($ordered_golfers);
+
+			$golfers_html = "<select name='golfer-name' id='golfer-name'>";
+			foreach ($ordered_golfers as $name) {
 
 				$golfers_html .= "<option value='".$name."'>".$name."</option>";
 
