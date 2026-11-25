@@ -121,7 +121,8 @@ class admin {
 			echo $err;
 		} else {
 			$data = json_decode($response, true);
-			$competitors = $data['events'][0]['competitions'][0]['competitors'];
+			// Upcoming events ("pre" state) have no competitors yet, so default to an empty list.
+			$competitors = $data['events'][0]['competitions'][0]['competitors'] ?? [];
 
 			$ordered_golfers = array();
 			for ($i=0; $i < count($competitors); $i++) {
@@ -193,7 +194,7 @@ class admin {
 		define('DB_HOST',"127.0.0.1:3306");
 		define('DB_NAME',"leaderboard");
 		define('DB_USER',"root");
-		define('DB_PASS',"Foxhat24lady!");
+		define('DB_PASS',"");
 
 		$mysqli_db = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 

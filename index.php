@@ -39,7 +39,7 @@ if ($err) {
   define('DB_HOST',"127.0.0.1:3306");
   define('DB_NAME',"leaderboard");
   define('DB_USER',"root");
-  define('DB_PASS',"Foxhat24lady!");
+  define('DB_PASS',"");
 
   $mysqli = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
@@ -47,30 +47,6 @@ if ($err) {
     echo "Failed to connect to MySQL: " . $mysqli -> connect_error;
     exit();
   }
-  
-  // $sql = "SELECT * FROM game_players";
-	// $result = $mysqli->query($sql);
-  // $num_players = $result->num_rows;
-  
-  // $c = 1;
-  // $new_html = '';
-  // while ($row = $result->fetch_assoc()) {
-  //   if ($c % 2 != 0) {
-  //     $new_html .= '<div class="row">';
-  //   }
-
-  //   $new_html .= '<div class="card col-sm"><div class="card-body">'.$row['player_name'].'</div></div>';
-
-  //   if ($c % 2 == 0) {
-  //     $new_html .= '</div>';
-  //   }
-  //   $c++;
-  // }
-
-  // if ($num_players % 2 != 0) {
-  //   $new_html .= '</div>';
-  // }
-
 
   $sql = "SELECT * FROM assigned_golfers";
   $result = $mysqli->query($sql);
@@ -85,7 +61,10 @@ if ($err) {
 
   $data = json_decode($response, true);
   $tourney = $data['events'][0]['name'].'<br><br>';
-  $competitors = $data['events'][0]['competitions'][0]['competitors'];
+  // Upcoming events ("pre" state) have no competitors yet, so default to an empty list.
+  $competitors = $data['events'][0]['competitions'][0]['competitors'] ?? [];
+  $cut_line = $data['events'][0]['tournament']['cutScore'] ?? null;
+
   $parsed_info = array();
   $leaderboard_info = array();
   for ($i=0; $i < count($competitors); $i++) {
@@ -162,6 +141,7 @@ if ($err) {
   for ($i=0; $i < count($leaderboard_info); $i++) {
     $leaderboard .= '<tr>
         <td>'.$competitors[$i]['athlete']['displayName'].'</td>
+        <td>'.$competitors[$i]['statistics'][0]['value'].'</td>
         <td>'.$competitors[$i]['statistics'][0]['value'].'</td>
         <td>'.$competitors[$i]['status']['thru'].'</td>
       </tr>';

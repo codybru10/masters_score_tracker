@@ -36,22 +36,8 @@
     <h1 class="jumbotron"><?=$tourney?></h1>
 
     <div class="container">
+      <p>Projected Cut: <?=$cut_line?></p>
       <?= $new_html ?>
-
-      <!-- <div class="row">
-        <?=$drew_html?>
-        <?=$matt_html?>
-      </div>
-
-      <div class="row">
-        <?=$ryan_html?>
-        <?=$jeremy_html?>
-      </div>
-
-      <div class="row">
-        <?=$tony_html?>
-        <?=$cody_html?>
-      </div> -->
 
       <br>
       <!-- datatable -->
@@ -60,6 +46,7 @@
             <tr>
                 <th>Name</th>
                 <th>Score</th>
+                <th>Today</th>
                 <th>Thru</th>
             </tr>
         </thead>
