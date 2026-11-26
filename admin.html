@@ -39,7 +39,7 @@
 				postData = {player: playerName};
 
 				$.ajax({
-					url: '<?=BASE_URL?>/admin.php?event=addPlayer',
+					url: '/admin.php?event=addPlayer',
 					type: 'post',
 					data: postData,
 					success: function (response) {
@@ -53,7 +53,7 @@
 			$("#reset-game").click(function(){
 				postData = '';
 				$.ajax({
-					url: '<?=BASE_URL?>/admin.php?event=resetGame',
+					url: '/admin.php?event=resetGame',
 					type: 'post',
 					data: postData,
 					success: function (response) {
@@ -76,7 +76,7 @@
 				var postData = {player_id: playerId, golfer: golferName};
 
 				$.ajax({
-					url: '<?=BASE_URL?>/admin.php?event=addGolfer',
+					url: '/admin.php?event=addGolfer',
 					type: 'post',
 					data: postData,
 					success: function (response) {

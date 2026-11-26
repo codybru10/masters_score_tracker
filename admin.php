@@ -1,15 +1,11 @@
 <?php
 
+require_once __DIR__.'/env.php';
+
 ini_set('error_log', '/tmp/leaderboard.log');
 ini_set('display_errors', 'false');
 
 $fnc = $_GET['event'];
-
-$http_proto = 'http';
-$base_url = $http_proto.'://'.$_SERVER['HTTP_HOST'];
-
-define('BASE_URL', $base_url);
-define('APP_DIR', getcwd());
 
 switch ($fnc) {
 	case 'addPlayer':
@@ -191,15 +187,12 @@ class admin {
 	}
 
 	public static function connectToDB() {
-		define('DB_HOST',"127.0.0.1:3306");
-		define('DB_NAME',"leaderboard");
-		define('DB_USER',"root");
-		define('DB_PASS',"");
+		$env = loadEnv();
 
-		$mysqli_db = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+		$mysqli_db = new mysqli($env['DB_HOST'], $env['DB_USER'], $env['DB_PASS'], $env['DB_NAME']);
 
 		if ($mysqli_db -> connect_errno) {
-			echo "Failed to connect to MySQL: " . $mysqli -> connect_error;
+			echo "Failed to connect to MySQL: " . $mysqli_db -> connect_error;
 			exit();
 		}
 

@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__.'/env.php';
+
 ini_set('display_errors', 'false');
 
 $curl = curl_init();
@@ -36,12 +38,9 @@ if ($err) {
 } else {
 
   // connect to mysql to get players
-  define('DB_HOST',"127.0.0.1:3306");
-  define('DB_NAME',"leaderboard");
-  define('DB_USER',"root");
-  define('DB_PASS',"");
+  $env = loadEnv();
 
-  $mysqli = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+  $mysqli = new mysqli($env['DB_HOST'], $env['DB_USER'], $env['DB_PASS'], $env['DB_NAME']);
 
   if ($mysqli -> connect_errno) {
     echo "Failed to connect to MySQL: " . $mysqli -> connect_error;
