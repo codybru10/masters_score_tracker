@@ -17,6 +17,9 @@ switch ($fnc) {
 	case 'addGolfer';
 		admin::addGolfer();
 		break;
+	case 'removeGolfer':
+		admin::removeGolfer();
+		break;
 	default:
 		admin::defaultRun();
 		break;
@@ -31,8 +34,9 @@ class admin {
 		$result = $mysqli->query($sql);
 		$num_players = $result->num_rows;
 
-		// get list of golfers
-		$golfers_html = admin::getGolfers();
+		// golfers in the current field, for the autocomplete
+		$field = admin::getField();
+		$assignments = array();
 
 		$i = 1;
 		$players = '';
@@ -57,15 +61,21 @@ class admin {
 			$list = '<ul>';
 			while ($golfer = $result2->fetch_assoc()) {
 				error_log(print_r($golfer, true));
-				$list .= '<li>'.$golfer['golfer_name'].'</li>';
+				$assignments[] = array(
+					'player_id' => (int) $golfer['player_id'],
+					'golfer' => $golfer['golfer_name']
+				);
+				$list .= '<li>'.admin::escape($golfer['golfer_name']).'
+					<button type="button" class="btn btn-link btn-sm text-danger remove-golfer" data-player-id="'.(int) $row['player_id'].'" data-golfer="'.admin::escape($golfer['golfer_name']).'" aria-label="Remove '.admin::escape($golfer['golfer_name']).'">&times;</button>
+				</li>';
 			}
 			$list .= '</ul>';
 
 			$players .= '<div class="card col-sm">
 				<div class="card-body">
-					<h3>'.$row['player_name'].'</h3>
+					<h3>'.admin::escape($row['player_name']).'</h3>
 					'.$list.'
-					<button type="button" class="btn-small player-val" data-toggle="modal" data-target="#exampleModal" value="'.$row['player_id'].'">Add Golfer</button>
+					<button type="button" class="btn-small player-val" data-toggle="modal" data-target="#exampleModal" value="'.$row['player_id'].'" data-player-name="'.admin::escape($row['player_name']).'">Add Golfer</button>
 				</div>
 			</div>';
 
@@ -83,7 +93,11 @@ class admin {
 		include "admin.html";
 	}
 
-	public static function getGolfers() {
+	public static function escape($value) {
+		return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+
+	public static function getField() {
 		$curl = curl_init();
 
 		curl_setopt_array($curl, array(
@@ -114,29 +128,21 @@ class admin {
 		curl_close($curl);
 
 		if ($err) {
-			echo $err;
-		} else {
-			$data = json_decode($response, true);
-			// Upcoming events ("pre" state) have no competitors yet, so default to an empty list.
-			$competitors = $data['events'][0]['competitions'][0]['competitors'] ?? [];
+			error_log($err);
+			return array();
+		}
 
-			$ordered_golfers = array();
-			for ($i=0; $i < count($competitors); $i++) {
-				$ordered_golfers[] = $competitors[$i]['athlete']['displayName'];
-			}
-			asort($ordered_golfers);
+		$data = json_decode($response, true);
+		// Upcoming events ("pre" state) have no competitors yet, so default to an empty list.
+		$competitors = $data['events'][0]['competitions'][0]['competitors'] ?? [];
 
-			$golfers_html = "<select name='golfer-name' id='golfer-name'>";
-			foreach ($ordered_golfers as $name) {
+		$field = array();
+		foreach ($competitors as $competitor) {
+			$field[] = $competitor['athlete']['displayName'];
+		}
+		sort($field);
 
-				$golfers_html .= "<option value='".$name."'>".$name."</option>";
-
-			}
-			$golfers_html .= "</select>";
-		}	
-
-
-		return $golfers_html;
+		return $field;
 	}
 
 	public static function addPlayer() {
@@ -174,8 +180,30 @@ class admin {
 
 		$mysqli = admin::connectToDB();
 
+		// insert only if no player already has this golfer
 		$sql = "INSERT INTO assigned_golfers (golfer_name, player_id)
-				VALUES (?, ?)";
+				SELECT ?, ? FROM DUAL
+				WHERE NOT EXISTS (SELECT 1 FROM assigned_golfers WHERE golfer_name = ?)";
+		$statement = $mysqli->prepare($sql);
+		$statement->bind_param(
+			'sis',
+			$_POST['golfer'],
+			$_POST['player_id'],
+			$_POST['golfer']
+		);
+
+		$statement->execute();
+
+		if ($statement->affected_rows === 0) {
+			http_response_code(409);
+			echo 'That golfer is already assigned to a player.';
+		}
+	}
+
+	public static function removeGolfer() {
+		$mysqli = admin::connectToDB();
+
+		$sql = "DELETE FROM assigned_golfers WHERE golfer_name = ? AND player_id = ?";
 		$statement = $mysqli->prepare($sql);
 		$statement->bind_param(
 			'si',
@@ -183,7 +211,7 @@ class admin {
 			$_POST['player_id']
 		);
 
-		$result = $statement->execute();
+		$statement->execute();
 	}
 
 	public static function connectToDB() {

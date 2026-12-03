@@ -21,6 +21,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js" integrity="sha384-UO2eT0CpHqdSJQ6hJty5KVphtPhzWj9WO1clHTMGa3JDZwrnQq4sF86dIHNDz0W1" crossorigin="anonymous"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
 
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap4.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+
     <script>
     	$( document ).ready(function() {
 
@@ -63,33 +66,131 @@
 				});
 			});
 
-			$(".player-val").click(function(e){
-				var playerId = $(this).val();
-				$("#player-id").val(playerId);
+			var field = <?= json_encode($field, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+			var assignments = <?= json_encode($assignments, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+			var playerId = null;
+			var changed = false;
+			var saving = false;
+
+			var picker = new TomSelect('#golfer-name', {
+				maxOptions: null,
+				closeAfterSelect: true,
+				placeholder: field.length ? 'Search golfers' : 'Field not available yet',
+				onChange: updateSubmit
+			});
+			if (!field.length) {
+				picker.disable();
+				$('#field-unavailable').removeClass('d-none');
+			}
+
+			function updateSubmit() {
+				$('#add-golfer').prop('disabled', saving || !picker || !picker.getValue());
+			}
+
+			// show this player's golfers and offer only unassigned ones
+			function renderModal() {
+				var list = $('#modal-golfers').empty();
+				var taken = {};
+				assignments.forEach(function (a) {
+					taken[a.golfer] = true;
+					if (a.player_id !== playerId) {
+						return;
+					}
+					var button = $('<button type="button" class="btn btn-link btn-sm text-danger remove-golfer">&times;</button>')
+						.attr({'data-player-id': a.player_id, 'data-golfer': a.golfer, 'aria-label': 'Remove ' + a.golfer});
+					$('<li>').text(a.golfer + ' ').append(button).appendTo(list);
+				});
+
+				picker.clear(true);
+				picker.clearOptions();
+				field.forEach(function (name) {
+					if (!taken[name]) {
+						picker.addOption({value: name, text: name});
+					}
+				});
+				picker.refreshOptions(false);
+				updateSubmit();
+			}
+
+			function addGolfer() {
+				var golfer = picker.getValue();
+				if (saving || !golfer) {
+					return;
+				}
+				var id = playerId;
+				saving = true;
+				updateSubmit();
+				$('#golfer-error').addClass('d-none');
+
+				$.post('/admin.php?event=addGolfer', {player_id: id, golfer: golfer})
+					.done(function () {
+						assignments.push({player_id: id, golfer: golfer});
+						changed = true;
+						renderModal();
+					})
+					.fail(function (xhr) {
+						$('#golfer-error').text(xhr.status === 409 ? xhr.responseText : 'Could not add the golfer.').removeClass('d-none');
+						// someone else has this golfer, so reload on close to catch up
+						changed = changed || xhr.status === 409;
+						picker.clear(true);
+					})
+					.always(function () {
+						saving = false;
+						updateSubmit();
+						picker.focus();
+					});
+			}
+
+			$(".player-val").click(function () {
+				playerId = Number($(this).val());
+				$('#exampleModalLabel').text('Add Golfer for ' + $(this).attr('data-player-name'));
+				$('#golfer-error').addClass('d-none');
+				renderModal();
 			});
 
-
-			$('#add-golfer').click(function() {
-				var playerId = $("#player-id").val();
-				var golferName = $("#golfer-name").val();
-
-				var postData = {player_id: playerId, golfer: golferName};
-
-				$.ajax({
-					url: '/admin.php?event=addGolfer',
-					type: 'post',
-					data: postData,
-					success: function (response) {
-						console.log(response);
-						$('#playerModal').modal('hide');
+			$('#exampleModal')
+				.on('shown.bs.modal', function () {
+					picker.focus();
+				})
+				.on('hidden.bs.modal', function () {
+					if (changed) {
 						location.reload();
 					}
 				});
+
+			$('#add-golfer').click(addGolfer);
+
+			// Enter picks a suggestion first; a second Enter submits it.
+			// Capture phase, so we see the dropdown state before Tom Select changes it.
+			picker.wrapper.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter' && !picker.isOpen && picker.getValue()) {
+					e.preventDefault();
+					addGolfer();
+				}
+			}, true);
+
+			$(document).on('click', '.remove-golfer', function () {
+				var golfer = $(this).attr('data-golfer');
+				var id = Number($(this).attr('data-player-id'));
+				var inModal = $(this).closest('#exampleModal').length > 0;
+
+				$.post('/admin.php?event=removeGolfer', {player_id: id, golfer: golfer})
+					.done(function () {
+						if (!inModal) {
+							location.reload();
+							return;
+						}
+						assignments = assignments.filter(function (a) {
+							return a.player_id !== id || a.golfer !== golfer;
+						});
+						changed = true;
+						renderModal();
+					})
+					.fail(function () {
+						alert('Could not remove the golfer.');
+					});
 			});
 		});
-
-
-
 
     </script>
 
@@ -159,14 +260,15 @@
 	        </button>
 	      </div>
 	      <div class="modal-body">
-	        <label>Golfer</label>
-			<?= $golfers_html ?>
-	        <input type="hidden" name="player-id">
+	        <ul id="modal-golfers"></ul>
+	        <label for="golfer-name">Golfer</label>
+	        <select id="golfer-name"><option value=""></option></select>
+	        <div id="field-unavailable" class="text-muted d-none">Field not available yet</div>
+	        <div id="golfer-error" class="alert alert-danger mt-2 d-none" role="alert"></div>
 	      </div>
 	      <div class="modal-footer">
 	        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
 			<button type="button" class="btn btn-primary" id="add-golfer">Submit</button>
-			<input type="hidden" id="player-id"/>
 	      </div>
 	    </div>
 	  </div>
